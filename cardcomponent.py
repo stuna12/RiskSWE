@@ -9,7 +9,7 @@ from card import Card
 from country import CountryEnum
 
 # font size of territory name
-LABEL_FONT_SIZE = 10
+LABEL_FONT_SIZE = 8
 # fraction of card width army icon and territory name fill
 TEXT_WIDTH_FRACTION = 0.9
 # fraction of card height for army icon
@@ -74,12 +74,21 @@ class CardComponent:
 
         # if wildcard
         if self.card.wildcard:
-            for i in range(3):
-                rect = arcade.XYWH(self.bounds.x, (i + 1) * self.bounds.y / 4,
-                                   self.bounds.width, self.bounds.width)
-                arcade.draw_texture_rect(textures[i], rect) # pylint: disable=unsubscriptable-object
+            self.draw_wildcard(textures)
         else:
             self.draw_territory_card(textures)
+
+    def draw_wildcard(self, textures):
+        """Draws all 3 army icons stacked vertically."""
+        bounds = self.bounds
+        slot_height = bounds.height / 3
+        icon_size = min(bounds.width * TEXT_WIDTH_FRACTION, slot_height)
+
+        # infantry at top, then cavalry, then artillery at bottom
+        for slot, army in enumerate((0, 1, 2)):
+            center_y = bounds.top - slot_height * (slot + 0.5)
+            rect = arcade.XYWH(bounds.x, center_y, icon_size, icon_size)
+            arcade.draw_texture_rect(textures[army], rect) # pylint: disable=unsubscriptable-object
 
     def draw_territory_card(self, textures):
         """Draws army icon at top of the card with territory name under it."""
