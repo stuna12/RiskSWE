@@ -34,6 +34,9 @@ class Stage(Enum):
 
 INFANTRY_COUNT = [0,0,40,35,30,25,20]
 
+# bonus armies for owning the territory of a traded in card
+CARD_TERRITORY_BONUS = 2
+
 
 def trade_bonus(sets_traded):
     """Calculates armies for nth set trade in (4, 6, 8, 10, 12, 15, then +5 each)."""
@@ -77,6 +80,8 @@ class GameState:
         self.armies_remaining: dict[Player, int] = {}
         self.turn = TurnState()
         self.battle = Battle()
+        # tracks territory ids that earn bonus from card trade in
+        self.bonus_groups = []
 
     @classmethod
     def from_file(cls, edge_file: str, two_player: bool = False) -> "GameState":
@@ -153,6 +158,9 @@ class GameState:
 
         if stage == Stage.FORTIFY:
             return self._fortify_tiles(player)
+
+        if stage == Stage.PLACE_ARMIES and self.bonus_groups:
+            return [self.territories[i] for i in self.bonus_groups[0]]
 
         if stage in (Stage.TERRITORY_REINFORCEMENT, Stage.PLACE_ARMIES):
             # all tiles owned by the current player
@@ -252,8 +260,14 @@ class GameState:
             return True
 
         if self.turn.stage == Stage.PLACE_ARMIES:
-            self.territories[territory_id].armies += 1
-            self.armies_remaining[player] -= 1
+            if self.bonus_groups:
+                # both bonus armies go on chosen territory
+                clicked.armies += CARD_TERRITORY_BONUS
+                self.armies_remaining[player] -= CARD_TERRITORY_BONUS
+                self.bonus_groups.pop(0)
+            else:
+                clicked.armies += 1
+                self.armies_remaining[player] -= 1
             if self.armies_remaining[player] == 0:
                 self.turn.stage = Stage.ATTACK
             return True
@@ -296,11 +310,29 @@ class GameState:
 
         # if 3 have been selected, trade them in
         if len(self.turn.selected_cards) == 3:
+            # check before removing cards from hand
+            bonus_options = self._card_territory_options(player, self.turn.selected_cards)
             player.hand.remove_cards(self.turn.selected_cards)
             self.turn.selected_cards = []
             # trade bonus increases across whole game
             self.turn.cards_submitted += 1
             self.armies_remaining[player] += trade_bonus(self.turn.cards_submitted)
+            # owning a card territory gives 2 more armies, but only one territory per set
+            if bonus_options:
+                self.armies_remaining[player] += CARD_TERRITORY_BONUS
+                self.bonus_groups.append(bonus_options)
+
+    def _card_territory_options(self, player, card_indices):
+        """Ids of territories the player owns that are on cards being traded in."""
+        options = []
+        for i in card_indices:
+            card = player.hand.cards[i]
+            # check wildcard first
+            if (not card.wildcard
+                    and self.territories[card.territory].owner == player
+                    and card.territory not in options):
+                options.append(card.territory)
+        return options
 
     def attack_roll(self, player: Player) -> bool:
         """Roll max dice for both sides. Called by the Roll button."""
@@ -355,6 +387,7 @@ class GameState:
             self.end_turn()
 
     def _start_turn(self, player: Player):
+        self.bonus_groups = []
         # Automatically get `max(controlled_territories // 3, 3)` armies
         owned = len(player.controlled_territories(self.territories))
         self.armies_remaining[player] += max(owned // 3, 3)

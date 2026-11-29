@@ -6,6 +6,14 @@ import arcade
 from arcade.types import Color
 from arcade import Texture
 from card import Card
+from country import CountryEnum
+
+# font size of territory name
+LABEL_FONT_SIZE = 10
+# fraction of card width army icon and territory name fill
+TEXT_WIDTH_FRACTION = 0.9
+# fraction of card height for army icon
+ICON_HEIGHT_FRACTION = 0.6
 
 class CardComponent:
     """Custom Class For Rendering A Card"""
@@ -28,6 +36,10 @@ class CardComponent:
             cls._army_textures = \
                 [arcade.load_texture("resources/a" + str(i) + ".png") for i in range(3)]
         return cls._army_textures
+
+    def territory_name(self):
+        """Returns display name of a card's territory."""
+        return CountryEnum(self.card.territory).name.replace("_", " ").title()
 
     def set_active(self, active: bool):
         """Enable or disable selection"""
@@ -67,8 +79,26 @@ class CardComponent:
                                    self.bounds.width, self.bounds.width)
                 arcade.draw_texture_rect(textures[i], rect) # pylint: disable=unsubscriptable-object
         else:
-            rect = arcade.XYWH(self.bounds.x, self.bounds.y, self.bounds.width, self.bounds.width)
-            arcade.draw_texture_rect(textures[self.card.army], rect) # pylint: disable=unsubscriptable-object
+            self.draw_territory_card(textures)
+
+    def draw_territory_card(self, textures):
+        """Draws army icon at top of the card with territory name under it."""
+        bounds = self.bounds
+        # name sits below, icon above
+        split_y = bounds.bottom + bounds.height * (1 - ICON_HEIGHT_FRACTION)
+
+        icon_size = min(bounds.width * TEXT_WIDTH_FRACTION, bounds.height * ICON_HEIGHT_FRACTION)
+        icon_y = split_y + bounds.height * ICON_HEIGHT_FRACTION / 2
+        rect = arcade.XYWH(bounds.x, icon_y, icon_size, icon_size)
+        arcade.draw_texture_rect(textures[self.card.army], rect) # pylint: disable=unsubscriptable-object
+
+        # wrap box leaves a margin
+        label = arcade.Text(self.territory_name(), bounds.x, split_y, Color(0, 0, 0),
+                            font_size=LABEL_FONT_SIZE,
+                            width=int(bounds.width * TEXT_WIDTH_FRACTION),
+                            multiline=True, align="center",
+                            anchor_x="center", anchor_y="top")
+        label.draw()
 
 
     def check_hover(self, mouse_x: int, mouse_y: int):

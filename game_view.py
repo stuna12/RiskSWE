@@ -324,6 +324,10 @@ class RiskGame(arcade.View):
         if stage == Stage.TURN_IN_CARDS and player is not None:
             text = f"TRADE CARDS: {self.state.armies_remaining[player]} troops banked"
             bg = Color(200, 120, 0, 255)
+        elif stage == Stage.PLACE_ARMIES and self.state.bonus_groups and player is not None:
+            text = (f"CARD BONUS: pick a highlighted territory for 2 troops; "
+                    f"{self.state.armies_remaining[player]} troops left")
+            bg = Color(200, 120, 0, 255)
         elif stage in (Stage.TERRITORY_REINFORCEMENT, Stage.PLACE_ARMIES) and player is not None:
             text = f"REINFORCE: {self.state.armies_remaining[player]} troops left"
             bg = Color(200, 120, 0, 255)
