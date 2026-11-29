@@ -28,6 +28,9 @@ MAX_PLAYERS = len(PLAYER_SETUPS)
 
 CAMERA_ZOOM = 1.5
 CAMERA_SPEED = 5.0
+# Alaska and Kamchatka connect across map so zoom in prevents attacking
+# need to stay zoomed out
+NO_ZOOM_COUNTRIES = {CountryEnum.ALASKA, CountryEnum.KAMCHATKA}
 
 
 class PlayerKind(Enum):
@@ -224,7 +227,7 @@ class RiskGame(arcade.View):
 
         selected = self.state.turn.selected
 
-        if selected is not None:
+        if selected is not None and selected.type not in NO_ZOOM_COUNTRIES:
             circle = self.buttons[selected.type.value].circle
             zoom = CAMERA_ZOOM
 
