@@ -82,6 +82,9 @@ class GameState:
         self.battle = Battle()
         # tracks territory ids that earn bonus from card trade in
         self.bonus_groups = []
+        # set while waiting to pick how many troops move
+        self.occupy_min = 0
+        self.occupy_defender = None
 
     @classmethod
     def from_file(cls, edge_file: str, two_player: bool = False) -> "GameState":
@@ -348,6 +351,37 @@ class GameState:
             return False
         return self.do_damage()
 
+    def occupy_range(self):
+        """Returns the min and max armies that can move in."""
+        attacker = self.turn.selected
+        if self.turn.stage != Stage.OCCUPY or attacker is None:
+            return None
+        # at least one troop always stays behind
+        return (self.occupy_min, self.occupy_min + attacker.armies - 1)
+
+    def confirm_occupy(self, player, total):
+        """
+        Finishes moving with total num armies in the new territory.
+        Also checks if opponent defeated.
+        """
+        limits = self.occupy_range()
+        if limits is None or player != self.turn.player:
+            return False
+        if not limits[0] <= total <= limits[1]:
+            return False
+
+        extra = total - self.occupy_min
+        self.turn.selected.armies -= extra
+        self.battle.attacked.armies += extra
+
+        defender = self.occupy_defender
+        self.occupy_defender = None
+        self.occupy_min = 0
+        self.turn.stage = Stage.ATTACK
+        self._reset_attack()
+        self._check_defeat(defender)
+        return True
+
     def _reset_attack(self):
         self.battle.attacker_rolls = None
         self.battle.defender_rolls = None
@@ -515,7 +549,7 @@ class GameState:
         schedule(fortify, 1)
 
     def end_turn(self):
-        if self.turn.stage == Stage.GAME_OVER:
+        if self.turn.stage in (Stage.GAME_OVER, Stage.OCCUPY):
             return
         self._reset_attack()
         assert self.turn.player is not None
@@ -559,15 +593,21 @@ class GameState:
                 attacker.armies -= 1
 
         if battle.attacked.armies <= 0:
-            # currently moves as many armies as dice rolled
+            # moves as many armies as dice rolled
+            # attacker then picks how many extra also move
             moved = len(battle.attacker_rolls)
-            defender = battle.attacked.owner
+            self.occupy_defender = battle.attacked.owner
+            self.occupy_min = moved
             battle.attacked.owner = self.turn.player
             battle.attacked.armies = moved
             attacker.armies -= moved
+            battle.attacker_rolls = None
+            battle.defender_rolls = None
             self.turn.conquered = True
-            self._reset_attack()
-            self._check_defeat(defender)
+            self.turn.stage = Stage.OCCUPY
+            if isinstance(self.turn.player, ArtificialPlayer):
+                # AI player always moves min troops
+                self.confirm_occupy(self.turn.player, moved)
         else:
             battle.attacker_rolls = None
             battle.defender_rolls = None
