@@ -9,6 +9,7 @@ from player import Player
 from country import CountryEnum
 from country_button import ButtonColors, Circle, CircleButton, Outline
 from gamestate import GameState, Stage
+from troop_slider import TroopSlider
 
 BACKGROUND_COLOR = arcade.color.ALMOND
 DEFAULT_COLOR = arcade.color.COOL_GREY
@@ -66,6 +67,7 @@ class RiskGame(arcade.View):
         self.action_buttons = {}
         self.state = GameState.from_file("edges.txt", True)
         self.owner: Player # The owner of the current view
+        self.troop_slider = TroopSlider(self.confirm_occupy)
 
         self.camera = arcade.Camera2D()
         self.gui_camera = arcade.Camera2D()
@@ -186,6 +188,34 @@ class RiskGame(arcade.View):
 
         self.state.do_damage()
 
+    def confirm_occupy(self, amount):
+        self.state.confirm_occupy(self.owner, amount)
+
+    def refresh_troop_slider(self):
+        """Shows troop slider when waiting to finish moving troops.
+        Skips if there is only one possible move amount."""
+        waiting = (self.state.turn.stage == Stage.OCCUPY
+                   and self.state.turn.player == self.owner)
+        if not waiting:
+            self.troop_slider.close()
+            return
+        if self.troop_slider.visible:
+            return
+
+        low, high = self.state.occupy_range()
+        if low == high:
+            # nothing to choose so skip
+            self.state.confirm_occupy(self.owner, low)
+            return
+        name = self.state.battle.attacked.type.name.replace("_", " ").title()
+        self.troop_slider.open("Occupy " + name, low, high)
+
+    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+        self.troop_slider.on_mouse_drag(x)
+
+    def on_mouse_release(self, x, y, button, modifiers):
+        self.troop_slider.on_mouse_release()
+
     def on_key_press(self, symbol: int, modifiers: int):
         if symbol == arcade.key.ESCAPE:
             arcade.close_window()
@@ -194,6 +224,10 @@ class RiskGame(arcade.View):
         """ Called whenever the mouse button is clicked. """
 
         if button == arcade.MOUSE_BUTTON_LEFT:
+            # slider takes clicks while open
+            if self.troop_slider.on_mouse_press(x, y):
+                return
+
             for action_button in self.action_buttons.values():
                 if action_button.on_mouse_press():
                     return
@@ -255,6 +289,7 @@ class RiskGame(arcade.View):
         arcade.draw_texture_rect(self.map,
                     arcade.LBWH(0,0,self.window.width, self.window.height))
         self.refresh_buttons()
+        self.refresh_troop_slider()
         self.update_highlights()
         for button in self.buttons:
             button.draw()
@@ -284,6 +319,7 @@ class RiskGame(arcade.View):
         self.draw_phase_banner()
         self.draw_tooltip()
         self.draw_hand()
+        self.troop_slider.draw(self.window.width, self.window.height)
         if self.state.winner is not None:
             self.draw_game_over()
 
@@ -334,6 +370,9 @@ class RiskGame(arcade.View):
         elif stage in (Stage.TERRITORY_REINFORCEMENT, Stage.PLACE_ARMIES) and player is not None:
             text = f"REINFORCE: {self.state.armies_remaining[player]} troops left"
             bg = Color(200, 120, 0, 255)
+        elif stage == Stage.OCCUPY:
+            text = "OCCUPY: drag to choose troops"
+            bg = Color(60, 60, 60, 255)
         elif self.state.turn.stage == Stage.GAME_OVER:
             text = "GAME OVER"
             bg = Color(60, 60, 60, 255)
