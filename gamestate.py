@@ -38,7 +38,7 @@ INFANTRY_COUNT = [0,0,40,35,30,25,20]
 CARD_TERRITORY_BONUS = 2
 
 
-def trade_bonus(sets_traded):
+def trade_bonus(sets_traded: int):
     """Calculates armies for nth set trade in (4, 6, 8, 10, 12, 15, then +5 each)."""
     if sets_traded <= 5:
         return 2 + 2 * sets_traded
@@ -76,12 +76,14 @@ class GameState:
         self.two_player = two_player
         self.cards = Card.new_deck(keep_wilds= not two_player)
         shuffle(self.cards)
+        self.discard: list[Card] = []
         self.players: list[Player] = []
         self.armies_remaining: dict[Player, int] = {}
         self.turn = TurnState()
         self.battle = Battle()
         # tracks territory ids that earn bonus from card trade in
-        self.bonus_groups = []
+        self.bonus_groups: list[list[int]] = []
+
 
     @classmethod
     def from_file(cls, edge_file: str, two_player: bool = False) -> "GameState":
@@ -160,7 +162,7 @@ class GameState:
             return self._fortify_tiles(player)
 
         if stage == Stage.PLACE_ARMIES and self.bonus_groups:
-            return [self.territories[i] for i in self.bonus_groups[0]]
+            return [self.territories[i] for idxs in self.bonus_groups for i in idxs]
 
         if stage in (Stage.TERRITORY_REINFORCEMENT, Stage.PLACE_ARMIES):
             # all tiles owned by the current player
@@ -226,7 +228,7 @@ class GameState:
 
         return False
 
-    def select_territory(self, player, territory_id):
+    def select_territory(self, player: Player, territory_id: int):
         if (player != self.turn.player
                 or self.territories[territory_id] not in self.reachable_tiles(player)):
             return False
@@ -264,7 +266,7 @@ class GameState:
                 # both bonus armies go on chosen territory
                 clicked.armies += CARD_TERRITORY_BONUS
                 self.armies_remaining[player] -= CARD_TERRITORY_BONUS
-                self.bonus_groups.pop(0)
+                self.bonus_groups = []
             else:
                 clicked.armies += 1
                 self.armies_remaining[player] -= 1
@@ -285,7 +287,7 @@ class GameState:
         if len(chosen) >= 3:
             return []
 
-        selectable = set()
+        selectable: set[int] = set()
         for combo in player.hand.valid_sets():
             if chosen <= set(combo):
                 for i in combo:
@@ -312,19 +314,25 @@ class GameState:
         if len(self.turn.selected_cards) == 3:
             # check before removing cards from hand
             bonus_options = self._card_territory_options(player, self.turn.selected_cards)
-            player.hand.remove_cards(self.turn.selected_cards)
+
+            # put removed cards in discard
+            for idx in self.turn.selected_cards:
+                self.discard.append(player.hand.cards[idx])
+
             self.turn.selected_cards = []
             # trade bonus increases across whole game
             self.turn.cards_submitted += 1
             self.armies_remaining[player] += trade_bonus(self.turn.cards_submitted)
             # owning a card territory gives 2 more armies, but only one territory per set
+            # additionally, only one such bonus per turn
             if bonus_options:
-                self.armies_remaining[player] += CARD_TERRITORY_BONUS
+                if not self.bonus_groups:
+                    self.armies_remaining[player] += CARD_TERRITORY_BONUS
                 self.bonus_groups.append(bonus_options)
 
-    def _card_territory_options(self, player, card_indices):
+    def _card_territory_options(self, player: Player, card_indices: list[int]) -> list[int]:
         """Ids of territories the player owns that are on cards being traded in."""
-        options = []
+        options: list[int] = []
         for i in card_indices:
             card = player.hand.cards[i]
             # check wildcard first
@@ -365,7 +373,7 @@ class GameState:
 
         return self.turn.stage == Stage.ATTACK
 
-    def can_finish_trading(self, player):
+    def can_finish_trading(self, player: Player) -> bool:
         """Trading is optional below 5 cards."""
         return (player == self.turn.player and self.turn.stage == Stage.TURN_IN_CARDS
                 and len(player.hand.cards) < 5)
@@ -378,7 +386,7 @@ class GameState:
             self.turn.stage = Stage.PLACE_ARMIES
 
 
-    def can_skip_fortify(self, player):
+    def can_skip_fortify(self, player: Player) -> bool:
         return player == self.turn.player and self.turn.stage == Stage.FORTIFY
 
     def skip_fortify(self):
@@ -426,9 +434,10 @@ class GameState:
     def _ai_reinforce(self, player: ArtificialPlayer):
         if self.turn.stage != Stage.PLACE_ARMIES:
             return
-        
+
         self.turn.selected = None
-        placements: dict[Country, int] = player.reinforce(self.armies_remaining[player], self.territories)
+        placements: dict[Country, int] =\
+                player.reinforce(self.armies_remaining[player], self.territories)
         wait_time = 0.0
 
         def set_selected_territory(country: Country):
@@ -521,6 +530,11 @@ class GameState:
         assert self.turn.player is not None
         # one card per turn if the player conquered at least one territory
         if self.turn.conquered and self.cards:
+            if len(self.cards) == 0:
+                temp = self.cards
+                self.cards = self.discard
+                self.discard = temp
+                shuffle(self.cards)
             self.turn.player.hand.add_card(self.cards.pop())
         self.turn.conquered = False
 
@@ -575,7 +589,7 @@ class GameState:
                 self._reset_attack()
         return True
 
-    def _check_defeat(self, defender):
+    def _check_defeat(self, defender: Player | None):
         """Remove defender if they lost their last territory.
         Ends the game if only one player is left."""
         if defender is None or defender.controlled_territories(self.territories):

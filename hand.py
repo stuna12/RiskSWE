@@ -21,7 +21,7 @@ class Hand:
         self.components.append(CardComponent(card))
         self.arranged = False
 
-    def is_set(self, i, j, k):
+    def is_set(self, i: int, j: int, k: int) -> bool:
         """Checks a trio. Returns True if cards at input indices are all same type,
         all different, or include wildcard."""
         trio = [self.cards[i], self.cards[j], self.cards[k]]
@@ -29,9 +29,9 @@ class Hand:
             return True
         return len({card.army for card in trio}) in (1, 3)
 
-    def valid_sets(self):
+    def valid_sets(self) -> list[tuple[int,int,int]]:
         """Returns every combination of three card indices that form tradeable sets."""
-        sets = []
+        sets: list[tuple[int, int, int]] = []
         n = len(self.cards)
         for i in range(n):
             for j in range(i + 1, n):
@@ -44,7 +44,7 @@ class Hand:
         """Return True if the hand contains a set that can be traded in."""
         return bool(self.valid_sets())
 
-    def remove_cards(self, indices):
+    def remove_cards(self, indices: list[int]):
         """Remove cards and GUI components by index. Keeps lists in sync."""
         for i in sorted(set(indices), reverse=True):
             del self.cards[i]
@@ -68,8 +68,8 @@ class Hand:
         total_width = card_width * num_cards + card_padding * (num_cards - 1)
         left = width / 2 - total_width / 2
         for i, comp in enumerate(self.components):
-            comp.update_bounds(left + (card_width + card_padding) * i, 0,
-                            card_width, card_height)
+            comp.update_bounds(int(left + (card_width + card_padding) * i), 0,
+                            int(card_width), int(card_height))
         self.arranged = True
 
     def hovered(self) -> int:
