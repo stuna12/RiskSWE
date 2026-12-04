@@ -86,6 +86,7 @@ class GameState:
         # set while waiting to pick how many troops move
         self.occupy_min = 0
         self.occupy_defender = None
+        self.ai_speedup: float = 1
 
 
     @classmethod
@@ -116,28 +117,26 @@ class GameState:
         self.players.append(player)
         return True
 
-    def start_play(self) -> bool:
+    def start_play(self, quick: bool = False) -> bool:
         if (self.turn.stage != Stage.PLAYERS_JOINING
                 or len(self.players) < 2
                 or (not self.two_player and len(self.players) < 3)):
             return False
 
-        # disabled setup for now
-        # for player in self.players:
-        #     self.armies_remaining[player] = INFANTRY_COUNT[len(self.players)]
-        # shuffle(self.players)
-        # self.turn.player = self.players[0]
-        # self.turn.stage = Stage.TERRITORY_SELECTION
+        if quick:
+            shuffle(self.players)
+            self.turn.player = self.players[0]
+            self._deal_territories()
+            self.turn.stage = Stage.ATTACK
+            for player in self.players:
+                self.armies_remaining[player] = 0
+        else:
+            for player in self.players:
+                self.armies_remaining[player] = INFANTRY_COUNT[len(self.players)]
+            shuffle(self.players)
+            self.turn.player = self.players[0]
+            self.turn.stage = Stage.TERRITORY_SELECTION
 
-        # old random setup
-        shuffle(self.players)
-        self.turn.player = self.players[0]
-        self._deal_territories()
-        self.turn.stage = Stage.ATTACK
-
-        #ensure self.armies_remaining is set
-        for player in self.players:
-            self.armies_remaining[player] = 0
         self._ai_take_turn()
         return True
 
@@ -149,8 +148,8 @@ class GameState:
             self.territories[i].owner = self.players[n % len(self.players)]
             self.territories[i].armies = randint(1, 5)
 
-    def reachable_tiles(self, player: Player) -> list[Country]:
-        if player != self.turn.player:
+    def reachable_tiles(self, player: Player, bypass: bool = False) -> list[Country]:
+        if player != self.turn.player and not bypass:
             return []
 
         stage = self.turn.stage
@@ -264,6 +263,19 @@ class GameState:
                 self.end_turn()
             return True
 
+        if self.turn.stage in (Stage.TERRITORY_SELECTION, Stage.TERRITORY_REINFORCEMENT):
+            self.armies_remaining[player] -= 1
+            clicked.armies += 1
+            clicked.owner = player #nop for reinforcement
+            # no reachable tiles
+            if all([not self.reachable_tiles(p, True) for p in self.players]) and \
+                self.turn.stage == Stage.TERRITORY_SELECTION:
+                self.turn.stage = Stage.TERRITORY_REINFORCEMENT
+            elif all([self.armies_remaining[p] <= 0 for p in self.players]):
+                self.turn.stage = Stage.PLACE_ARMIES # is overwritten by start_turn, doesn't matter
+            self.end_turn()
+            return True
+
         if self.turn.stage == Stage.PLACE_ARMIES:
             if self.bonus_groups:
                 # both bonus armies go on chosen territory
@@ -322,6 +334,9 @@ class GameState:
             for idx in self.turn.selected_cards:
                 self.discard.append(player.hand.cards[idx])
 
+            for idx in sorted(self.turn.selected_cards, reverse = True):
+                del player.hand.cards[idx]
+
             self.turn.selected_cards = []
             # trade bonus increases across whole game
             self.turn.cards_submitted += 1
@@ -367,7 +382,7 @@ class GameState:
         # at least one troop always stays behind
         return (self.occupy_min, self.occupy_min + attacker.armies - 1)
 
-    def confirm_occupy(self, player, total):
+    def confirm_occupy(self, player: Player, total: int):
         """
         Finishes moving with total num armies in the new territory.
         Also checks if opponent defeated.
@@ -429,6 +444,11 @@ class GameState:
             self.end_turn()
 
     def _start_turn(self, player: Player):
+        if not isinstance(self.turn.player, ArtificialPlayer):
+            self.ai_speedup = 1
+        if self.turn.stage in (Stage.TERRITORY_SELECTION, Stage.TERRITORY_REINFORCEMENT):
+            return
+
         self.bonus_groups = []
         # Automatically get `max(controlled_territories // 3, 3)` armies
         owned = len(player.controlled_territories(self.territories))
@@ -461,9 +481,9 @@ class GameState:
             self.turn.stage = Stage.PLACE_ARMIES
 
         if self.turn.stage == Stage.PLACE_ARMIES:
-            schedule(self._ai_reinforce, 1.5, player)
+            schedule(self._ai_reinforce, 1.5 * self.ai_speedup, player)
         elif self.turn.stage == Stage.ATTACK:
-            schedule(self._ai_attack, 1.5, player)
+            schedule(self._ai_attack, 1.5 * self.ai_speedup, player)
 
     def _ai_reinforce(self, player: ArtificialPlayer):
         if self.turn.stage != Stage.PLACE_ARMIES:
@@ -476,7 +496,7 @@ class GameState:
 
         def set_selected_territory(country: Country):
             self.turn.selected = country
-            schedule(place_reinforcments, 1, country)
+            schedule(place_reinforcments, 1 * self.ai_speedup, country)
 
         def place_reinforcments(country: Country):
             amount = placements.pop(country)
@@ -486,18 +506,18 @@ class GameState:
         def await_attack():
             self.turn.selected = None
             self.turn.stage = Stage.ATTACK
-            schedule(self._ai_attack, 1.5, player)
+            schedule(self._ai_attack, 1.5 * self.ai_speedup, player)
 
         for (i, country) in enumerate(list(placements.keys())):
-            schedule(set_selected_territory, i * 2, country)
+            schedule(set_selected_territory, i * 2 * self.ai_speedup, country)
             wait_time += 2
 
-        schedule(await_attack, wait_time)
+        schedule(await_attack, wait_time * self.ai_speedup)
 
     def _ai_attack(self, player: ArtificialPlayer):
         if self.turn.stage != Stage.ATTACK:
             return
-        
+
         move: tuple[Country, Country] | None = player.attack(self.territories)
 
         def after_attack():
@@ -508,7 +528,7 @@ class GameState:
                 self._reset_attack()
                 self.turn.selected = None
                 self.turn.stage = Stage.FORTIFY
-                schedule(self._ai_fortify, 1.5, player)
+                schedule(self._ai_fortify, 1.5 * self.ai_speedup, player)
                 return
 
             self._ai_attack(player)
@@ -519,10 +539,10 @@ class GameState:
 
             if (self.battle.attacked is not None and self.attack_roll(player)
                     and self.battle.attacked is not None):
-                schedule(roll_round, 1)
+                schedule(roll_round, 1 * self.ai_speedup)
                 return
 
-            schedule(after_attack, 1)
+            schedule(after_attack, 1 * self.ai_speedup)
 
         def attack():
             if move is not None:
@@ -533,14 +553,14 @@ class GameState:
             if self.select_territory(player, move[1].type.value) is False:
                 self._reset_attack()
                 self.turn.stage = Stage.FORTIFY
-                schedule(self._ai_fortify, 1.5, player)
+                schedule(self._ai_fortify, 1.5 * self.ai_speedup, player)
                 return
-            schedule(attack, 1)
-            
+            schedule(attack, 1 * self.ai_speedup)
+
         else:
             self.turn.stage = Stage.FORTIFY
             self.turn.selected = None
-            schedule(self._ai_fortify, 1.5, player)
+            schedule(self._ai_fortify, 1.5 * self.ai_speedup, player)
 
     def _ai_fortify(self, player: ArtificialPlayer):
         move: tuple[Country, Country, int] | None = player.fortify(self.territories)
@@ -553,9 +573,9 @@ class GameState:
                 move[0].armies -= move[2]
                 move[1].armies += move[2]
 
-            schedule(self.end_turn, 1)
+            schedule(self.end_turn, 1 * self.ai_speedup)
 
-        schedule(fortify, 1)
+        schedule(fortify, 1 * self.ai_speedup)
 
     def end_turn(self):
         if self.turn.stage in (Stage.GAME_OVER, Stage.OCCUPY):
@@ -576,11 +596,11 @@ class GameState:
             self.turn.stage = Stage.FORTIFY
             return
 
-
         next_index = (self.players.index(self.turn.player) + 1) % len(self.players)
         self.turn.player = self.players[next_index]
         self._start_turn(self.turn.player)
         self._ai_take_turn()
+
         # Enable once PLACE_ARMIES is playable and start_play fills armies_remaining
         # if self.turn.stage not in (Stage.TERRITORY_SELECTION, Stage.TERRITORY_REINFORCEMENT):
         #     self._start_turn(self.turn.player)

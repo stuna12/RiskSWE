@@ -72,7 +72,7 @@ class RiskGame(arcade.View):
         self.camera = arcade.Camera2D()
         self.gui_camera = arcade.Camera2D()
 
-    def setup(self, kinds):
+    def setup(self, kinds: list[PlayerKind], quick: bool = False):
         with open("relpos.txt", "r", encoding="utf-8") as file:
             for (i, line) in enumerate(file.readlines()):
                 rx, ry = line.split(", ")
@@ -104,9 +104,9 @@ class RiskGame(arcade.View):
             ),
         }
 
-        self.setup_players(kinds)
+        self.setup_players(kinds, quick)
 
-    def setup_players(self, kinds):
+    def setup_players(self, kinds: list[PlayerKind], quick: bool):
         """Create the players chosen on main menu. Colors set to OFF are left out."""
         chosen = [(name, color, kind)
                   for (name, color), kind in zip(PLAYER_SETUPS, kinds)
@@ -126,7 +126,7 @@ class RiskGame(arcade.View):
 
         # Make sure owner starts as human for refresh_buttons
         self.owner = humans[0]
-        self.state.start_play()
+        self.state.start_play(quick)
 
         self.refresh_buttons()
 
@@ -137,6 +137,9 @@ class RiskGame(arcade.View):
             self.state.skip_fortify()
         elif self.state.can_skip(self.owner):
             self.state.end_turn()
+        elif self.owner != self.state.turn.player and \
+            isinstance(self.state.turn.player, ArtificialPlayer):
+            self.state.ai_speedup = 0.1
 
     def refresh_buttons(self):
         """Recolor territories by owner. Only the current player's territories react to hover."""
@@ -261,7 +264,7 @@ class RiskGame(arcade.View):
 
         selected = self.state.turn.selected
 
-        if selected is not None and selected.type not in NO_ZOOM_COUNTRIES:
+        if selected is not None and selected.type not in NO_ZOOM_COUNTRIES and self.state.ai_speedup == 1:
             circle = self.buttons[selected.type.value].circle
             zoom = CAMERA_ZOOM
 
@@ -307,6 +310,10 @@ class RiskGame(arcade.View):
                 flex_button.active = True
             elif self.state.can_skip(self.owner):
                 flex_button.text = "End Turn"
+                flex_button.active = True
+            elif self.owner != self.state.turn.player and \
+                        isinstance(self.state.turn.player, ArtificialPlayer) and self.state.ai_speedup == 1:
+                flex_button.text = "Fast Forward"
                 flex_button.active = True
             else:
                 flex_button.text = "Skip"

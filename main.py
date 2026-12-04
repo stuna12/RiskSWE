@@ -71,6 +71,11 @@ class MainMenuView(arcade.View):
         start_button.event("on_click")(self._on_start)
         v_box.add(start_button)
 
+        quickstart_button = arcade.gui.UIFlatButton(text="Quickstart", width=200)
+        quickstart_button.event("on_click")(self._on_quickstart)
+        v_box.add(quickstart_button)
+        
+        
         # Center the v_box within the anchor layout
         anchor_layout.add(v_box, anchor_x="center", anchor_y="center")
 
@@ -87,6 +92,13 @@ class MainMenuView(arcade.View):
         return on_click
 
     def _on_start(self, _event):
+        self.start_game()
+
+    def _on_quickstart(self, _event):
+        """Validate selections and start game."""
+        self.start_game(True)
+        
+    def start_game(self, quick: bool = False):
         """Validate selections and start game."""
         playing = [k for k in self.kinds if k != PlayerKind.OFF]
         if len(playing) < MIN_PLAYERS:
@@ -96,9 +108,8 @@ class MainMenuView(arcade.View):
             self.error_label.text = "Make at least one player Human"
             return
         game_view = RiskGame()
-        game_view.setup(list(self.kinds))
+        game_view.setup(list(self.kinds), quick)
         self.window.show_view(game_view)
-
     def on_hide_view(self):
         """Called when switching away from this view."""
         # Clean up and disable the manager so it stops processing inputs
