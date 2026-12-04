@@ -68,7 +68,7 @@ class Battle:
     last_defender_rolls: list[int] = field(default_factory=list)
 
 
-class GameState:
+class GameState:  # pylint: disable=too-many-instance-attributes,too-many-public-methods
     """Holds all game data and rules for changing it."""
 
     def __init__(self, territories: list[Country], two_player: bool = False):
@@ -148,7 +148,7 @@ class GameState:
             self.territories[i].owner = self.players[n % len(self.players)]
             self.territories[i].armies = randint(1, 5)
 
-    def reachable_tiles(self, player: Player, bypass: bool = False) -> list[Country]:
+    def reachable_tiles(self, player: Player, bypass: bool = False) -> list[Country]:  # pylint: disable=too-many-return-statements
         if player != self.turn.player and not bypass:
             return []
 
@@ -230,7 +230,7 @@ class GameState:
 
         return False
 
-    def select_territory(self, player: Player, territory_id: int):
+    def select_territory(self, player: Player, territory_id: int):  # pylint: disable=too-many-branches
         if (player != self.turn.player
                 or self.territories[territory_id] not in self.reachable_tiles(player)):
             return False

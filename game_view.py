@@ -54,7 +54,7 @@ def roll_dice(count):
     """Roll `count` six-sided dice, sorted highest first (the order Risk compares them in)."""
     return sorted((random.randint(1, 6) for _ in range(count)), reverse=True)
 
-class RiskGame(arcade.View):
+class RiskGame(arcade.View):  # pylint: disable=too-many-instance-attributes,too-many-public-methods
     """Main game screen: draws map and passes clicks to game state"""
 
     def __init__(self):
@@ -72,7 +72,7 @@ class RiskGame(arcade.View):
         self.camera = arcade.Camera2D()
         self.gui_camera = arcade.Camera2D()
 
-    def setup(self, kinds: list[PlayerKind], quick: bool = False):
+    def setup(self, kinds: list[PlayerKind], quick: bool = False, return_to_menu=None):
         with open("relpos.txt", "r", encoding="utf-8") as file:
             for (i, line) in enumerate(file.readlines()):
                 rx, ry = line.split(", ")
@@ -101,6 +101,11 @@ class RiskGame(arcade.View):
                 text = "Quit Game",
                 action = arcade.close_window,
                 colors = ButtonColors(normal=arcade.color.DARK_RED, hover=arcade.color.RED),
+            ),
+            "main_menu": CircleButton(
+                Circle(self.window.width - 160, self.window.height - 55, 55),
+                text="Main Menu",
+                action=return_to_menu,
             ),
         }
 
@@ -213,7 +218,7 @@ class RiskGame(arcade.View):
         name = self.state.battle.attacked.type.name.replace("_", " ").title()
         self.troop_slider.open("Occupy " + name, low, high)
 
-    def on_mouse_drag(self, x, y, dx, dy, buttons, modifiers):
+    def on_mouse_drag(self, x, y, dx, dy, _buttons, _modifiers):
         self.troop_slider.on_mouse_drag(x)
 
     def on_mouse_release(self, x, y, button, modifiers):
@@ -344,6 +349,7 @@ class RiskGame(arcade.View):
                     self.window.width / 2, self.window.height / 2 - 30,
                     arcade.color.WHITE, font_size=28,
                     anchor_x="center", anchor_y="center").draw()
+        self.action_buttons["main_menu"].draw()
         self.action_buttons["quit"].draw()
 
     def draw_turn_banner(self):

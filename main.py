@@ -22,7 +22,7 @@ class MainMenuView(arcade.View):
         self.manager = arcade.gui.UIManager()
         # One per color in PLAYER_SETUPS
         self.kinds = (
-            [PlayerKind.HUMAN, PlayerKind.AI] + 
+            [PlayerKind.HUMAN, PlayerKind.AI] +
             [PlayerKind.OFF] * (len(PLAYER_SETUPS) - 2)
         )
 
@@ -70,11 +70,18 @@ class MainMenuView(arcade.View):
         start_button = arcade.gui.UIFlatButton(text="Start Game", width=200)
         start_button.event("on_click")(self._on_start)
         v_box.add(start_button)
-
+        
         quickstart_button = arcade.gui.UIFlatButton(text="Quickstart", width=200)
         quickstart_button.event("on_click")(self._on_quickstart)
         v_box.add(quickstart_button)
-        
+
+        help_button = arcade.gui.UIFlatButton(text="Help", width=200)
+        help_button.event("on_click")(self._on_help)
+        v_box.add(help_button)
+
+        quit_button = arcade.gui.UIFlatButton(text="Quit", width=200)
+        quit_button.event("on_click")(self._on_quit)
+        v_box.add(quit_button)        
         
         # Center the v_box within the anchor layout
         anchor_layout.add(v_box, anchor_x="center", anchor_y="center")
@@ -108,8 +115,16 @@ class MainMenuView(arcade.View):
             self.error_label.text = "Make at least one player Human"
             return
         game_view = RiskGame()
-        game_view.setup(list(self.kinds), quick)
+        game_view.setup(list(self.kinds), quick, lambda: self.window.show_view(MainMenuView()))
         self.window.show_view(game_view)
+    def _on_help(self, _event):
+        """Show the game instructions."""
+        self.window.show_view(HelpView())
+
+    def _on_quit(self, _event):
+        """Close the game window."""
+        arcade.close_window()
+
     def on_hide_view(self):
         """Called when switching away from this view."""
         # Clean up and disable the manager so it stops processing inputs
@@ -123,6 +138,63 @@ class MainMenuView(arcade.View):
         """Render the menu screen."""
         self.clear()
         # Draw all GUI widgets managed by the UIManager
+        self.manager.draw()
+
+
+class HelpView(arcade.View):
+    """Plain instructions screen available from the main menu."""
+
+    def __init__(self):
+        super().__init__()
+        self.manager = arcade.gui.UIManager()
+
+    def on_show_view(self):
+        """Create and enable the Back button."""
+        self.manager.enable()
+        self.manager.clear()
+        arcade.set_background_color(arcade.color.DARK_BLUE_GRAY)
+        layout = arcade.gui.UIAnchorLayout()
+        back_button = arcade.gui.UIFlatButton(text="Back", width=160)
+        back_button.event("on_click")(self._on_back)
+        layout.add(back_button, anchor_x="center", anchor_y="bottom", align_y=40)
+        self.manager.add(layout)
+
+    def _on_back(self, _event):
+        """Return to a fresh main menu."""
+        self.window.show_view(MainMenuView())
+
+    def on_hide_view(self):
+        """Disable the button manager when leaving the view."""
+        self.manager.disable()
+
+    def on_key_press(self, symbol, modifiers):
+        """Return to the main menu when Escape is pressed."""
+        if symbol == arcade.key.ESCAPE:
+            self.window.show_view(MainMenuView())
+
+    def on_draw(self):
+        """Draw the plain help text."""
+        self.clear()
+        instructions = [
+            "How to Play",
+            "Goal: Control all territories to win.",
+            "1. Reinforce: Click one of your territories to place available armies.",
+            "2. Attack: Click your territory with at least 2 armies, then an adjacent enemy.",
+            "   Click Roll to battle. Highest dice win; ties favor the defender.",
+            "3. End Turn: Click End Turn when you are done attacking.",
+            "4. Fortify: Move armies between adjacent territories you own, or Skip Fortify.",
+            "Capture a territory during your turn to earn a card.",
+        ]
+        start_y = self.window.height - 100
+        for index, line in enumerate(instructions):
+            arcade.draw_text(
+                line,
+                self.window.width / 2,
+                start_y - index * 55,
+                arcade.color.WHITE,
+                font_size=32 if index == 0 else 18,
+                anchor_x="center",
+            )
         self.manager.draw()
 
 def main():

@@ -11,7 +11,7 @@ BUTTON_WIDTH = 120
 BUTTON_HEIGHT = 40
 
 
-class TroopSlider:
+class TroopSlider:  # pylint: disable=too-many-instance-attributes
     """
     Players can drag the slider to pick the number of troops to move and
     finish by clicking OK.
