@@ -72,7 +72,7 @@ class ArtificialPlayer(Player):
         placements = {}
 
         for country in priority:
-            if country in placements.keys():
+            if country in placements:
                 placements[country] += 1
             else:
                 placements[country] = 1

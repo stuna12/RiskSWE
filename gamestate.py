@@ -68,7 +68,7 @@ class Battle:
     last_defender_rolls: list[int] = field(default_factory=list)
 
 
-class GameState:
+class GameState:  # pylint: disable=too-many-instance-attributes,too-many-public-methods
     """Holds all game data and rules for changing it."""
 
     def __init__(self, territories: list[Country], two_player: bool = False):
@@ -149,7 +149,7 @@ class GameState:
             self.territories[i].owner = self.players[n % len(self.players)]
             self.territories[i].armies = randint(1, 5)
 
-    def reachable_tiles(self, player: Player) -> list[Country]:
+    def reachable_tiles(self, player: Player) -> list[Country]:  # pylint: disable=too-many-return-statements
         if player != self.turn.player:
             return []
 
@@ -231,7 +231,7 @@ class GameState:
 
         return False
 
-    def select_territory(self, player: Player, territory_id: int):
+    def select_territory(self, player: Player, territory_id: int):  # pylint: disable=too-many-branches
         if (player != self.turn.player
                 or self.territories[territory_id] not in self.reachable_tiles(player)):
             return False
@@ -497,7 +497,7 @@ class GameState:
     def _ai_attack(self, player: ArtificialPlayer):
         if self.turn.stage != Stage.ATTACK:
             return
-        
+
         move: tuple[Country, Country] | None = player.attack(self.territories)
 
         def after_attack():
@@ -536,7 +536,7 @@ class GameState:
                 schedule(self._ai_fortify, 1.5, player)
                 return
             schedule(attack, 1)
-            
+
         else:
             self.turn.stage = Stage.FORTIFY
             self.turn.selected = None
