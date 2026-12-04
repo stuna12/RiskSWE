@@ -13,6 +13,63 @@ TERRITORY_COUNT = 42
 
 
 
+class HelpView(arcade.View):
+    """Simple instructions screen shown from the main menu."""
+
+    def __init__(self):
+        super().__init__()
+        self.manager = arcade.gui.UIManager()
+
+    def on_show_view(self):
+        """Enable the back button when this view becomes active."""
+        self.manager.enable()
+        arcade.set_background_color(arcade.color.DARK_BLUE_GRAY)
+        anchor_layout = arcade.gui.UIAnchorLayout()
+        back_button = arcade.gui.UIFlatButton(text="Back", width=160)
+
+        @back_button.event("on_click")
+        def on_click_back(_event):
+            self.window.show_view(MainMenuView())
+
+        anchor_layout.add(back_button, anchor_x="center", anchor_y="bottom", align_y=40)
+        self.manager.add(anchor_layout)
+
+    def on_hide_view(self):
+        """Disable the UI manager when leaving this view."""
+        self.manager.disable()
+
+    def on_key_press(self, symbol, modifiers):
+        """Return to the main menu when Escape is pressed."""
+        if symbol == arcade.key.ESCAPE:
+            self.window.show_view(MainMenuView())
+
+    def on_draw(self):
+        """Draw the help text and Back button."""
+        self.clear()
+        instructions = [
+            "How to Play",
+            "Goal: Control all territories to win.",
+            "1. Reinforce: Click one of your territories to place available armies.",
+            "2. Attack: Click your territory with at least 2 armies, then an adjacent enemy.",
+            "   Click Roll to battle. Highest dice win; ties favor the defender.",
+            "3. End Turn: Click End Turn when you are done attacking.",
+            "4. Fortify: Move armies between adjacent territories you own, or Skip Fortify.",
+            "Capture a territory during your turn to earn a card.",
+        ]
+        start_y = self.window.height - 100
+        for index, line in enumerate(instructions):
+            font_size = 32 if index == 0 else 18
+            arcade.draw_text(
+                line,
+                self.window.width / 2,
+                start_y - index * 55,
+                arcade.color.WHITE,
+                font_size=font_size,
+                anchor_x="center",
+            )
+        self.manager.draw()
+
+
 class MainMenuView(arcade.View):
     """The initial Main Menu screen containing the GUI buttons."""
 
@@ -47,13 +104,27 @@ class MainMenuView(arcade.View):
         start_button = arcade.gui.UIFlatButton(text="Start Game", width=200)
         v_box.add(start_button)
 
+        help_button = arcade.gui.UIFlatButton(text="Help", width=200)
+        v_box.add(help_button)
+
+        quit_button = arcade.gui.UIFlatButton(text="Quit", width=200)
+        v_box.add(quit_button)
+
         # Assign an action handler to the button's click event
         @start_button.event("on_click")
         def on_click_start(_event):
             # Instantiate the game view, set it up, and switch to it
             game_view = RiskGame()
-            game_view.setup(2)
+            game_view.setup(2, lambda: self.window.show_view(MainMenuView()))
             self.window.show_view(game_view)
+
+        @help_button.event("on_click")
+        def on_click_help(_event):
+            self.window.show_view(HelpView())
+
+        @quit_button.event("on_click")
+        def on_click_quit(_event):
+            arcade.close_window()
 
         # Center the v_box within the anchor layout
         anchor_layout.add(v_box, anchor_x="center", anchor_y="center")

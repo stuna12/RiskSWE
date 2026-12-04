@@ -47,7 +47,7 @@ class RiskGame(arcade.View):
         self.state = GameState.from_file("edges.txt", True)
         self.owner: Player # The owner of the current view
 
-    def setup(self, player_count: int):
+    def setup(self, player_count: int, return_to_menu=None):
         with open("relpos.txt", "r", encoding="utf-8") as file:
             for (i, line) in enumerate(file.readlines()):
                 rx, ry = line.split(", ")
@@ -86,6 +86,11 @@ class RiskGame(arcade.View):
                 text = "Quit Game",
                 action = arcade.close_window,
                 colors = ButtonColors(normal=arcade.color.DARK_RED, hover=arcade.color.RED),
+            ),
+            "main_menu": CircleButton(
+                Circle(self.window.width - 160, self.window.height - 55, 55),
+                text = "Main Menu",
+                action = return_to_menu,
             ),
         }
 
@@ -236,6 +241,7 @@ class RiskGame(arcade.View):
                     self.window.width / 2, self.window.height / 2 - 30,
                     arcade.color.WHITE, font_size=28,
                     anchor_x="center", anchor_y="center").draw()
+        self.action_buttons["main_menu"].draw()
         self.action_buttons["quit"].draw()
 
     def draw_turn_banner(self):
