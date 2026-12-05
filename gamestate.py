@@ -478,12 +478,22 @@ class GameState:  # pylint: disable=too-many-instance-attributes,too-many-public
             return
 
         if self.turn.stage == Stage.TURN_IN_CARDS:
+            self._ai_trade_cards(player)
             self.turn.stage = Stage.PLACE_ARMIES
+            schedule(self._ai_reinforce, 1.5 * self.ai_speedup, player)
+            return
 
         if self.turn.stage == Stage.PLACE_ARMIES:
             schedule(self._ai_reinforce, 1.5 * self.ai_speedup, player)
         elif self.turn.stage == Stage.ATTACK:
             schedule(self._ai_attack, 1.5 * self.ai_speedup, player)
+
+    def _ai_trade_cards(self, player: ArtificialPlayer):
+        while player.hand.can_use():
+            for card in player.hand.valid_sets()[0]:
+                self.select_card(player, card)
+
+        self.bonus_groups = []
 
     def _ai_reinforce(self, player: ArtificialPlayer):
         if self.turn.stage != Stage.PLACE_ARMIES:
