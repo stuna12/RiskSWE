@@ -268,10 +268,10 @@ class GameState:  # pylint: disable=too-many-instance-attributes,too-many-public
             clicked.armies += 1
             clicked.owner = player #nop for reinforcement
             # no reachable tiles
-            if all([not self.reachable_tiles(p, True) for p in self.players]) and \
+            if all(not self.reachable_tiles(p, True) for p in self.players) and \
                 self.turn.stage == Stage.TERRITORY_SELECTION:
                 self.turn.stage = Stage.TERRITORY_REINFORCEMENT
-            elif all([self.armies_remaining[p] <= 0 for p in self.players]):
+            elif all(self.armies_remaining[p] <= 0 for p in self.players):
                 self.turn.stage = Stage.PLACE_ARMIES # is overwritten by start_turn, doesn't matter
             self.end_turn()
             return True
