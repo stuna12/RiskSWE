@@ -269,7 +269,8 @@ class RiskGame(arcade.View):  # pylint: disable=too-many-instance-attributes,too
 
         selected = self.state.turn.selected
 
-        if selected is not None and selected.type not in NO_ZOOM_COUNTRIES and self.state.ai_speedup == 1:
+        if selected is not None and selected.type not in NO_ZOOM_COUNTRIES \
+                and self.state.ai_speedup == 1:
             circle = self.buttons[selected.type.value].circle
             zoom = CAMERA_ZOOM
 
@@ -316,8 +317,9 @@ class RiskGame(arcade.View):  # pylint: disable=too-many-instance-attributes,too
             elif self.state.can_skip(self.owner):
                 flex_button.text = "End Turn"
                 flex_button.active = True
-            elif self.owner != self.state.turn.player and \
-                        isinstance(self.state.turn.player, ArtificialPlayer) and self.state.ai_speedup == 1:
+            elif self.owner != self.state.turn.player \
+                    and isinstance(self.state.turn.player, ArtificialPlayer) \
+                    and self.state.ai_speedup == 1:
                 flex_button.text = "Fast Forward"
                 flex_button.active = True
             else:

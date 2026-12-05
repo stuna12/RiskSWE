@@ -70,7 +70,7 @@ class MainMenuView(arcade.View):
         start_button = arcade.gui.UIFlatButton(text="Start Game", width=200)
         start_button.event("on_click")(self._on_start)
         v_box.add(start_button)
-        
+
         quickstart_button = arcade.gui.UIFlatButton(text="Quickstart", width=200)
         quickstart_button.event("on_click")(self._on_quickstart)
         v_box.add(quickstart_button)
@@ -81,8 +81,8 @@ class MainMenuView(arcade.View):
 
         quit_button = arcade.gui.UIFlatButton(text="Quit", width=200)
         quit_button.event("on_click")(self._on_quit)
-        v_box.add(quit_button)        
-        
+        v_box.add(quit_button)
+
         # Center the v_box within the anchor layout
         anchor_layout.add(v_box, anchor_x="center", anchor_y="center")
 
@@ -104,7 +104,7 @@ class MainMenuView(arcade.View):
     def _on_quickstart(self, _event):
         """Validate selections and start game."""
         self.start_game(True)
-        
+
     def start_game(self, quick: bool = False):
         """Validate selections and start game."""
         playing = [k for k in self.kinds if k != PlayerKind.OFF]
@@ -187,14 +187,16 @@ class HelpView(arcade.View):
         ]
         start_y = self.window.height - 100
         for index, line in enumerate(instructions):
-            arcade.draw_text(
+            label = arcade.Text(
                 line,
                 self.window.width / 2,
                 start_y - index * 55,
                 arcade.color.WHITE,
                 font_size=32 if index == 0 else 18,
-                anchor_x="center",
+                anchor_x="center"
             )
+            label.draw()
+
         self.manager.draw()
 
 def main():
