@@ -2,6 +2,8 @@
 Module containing AI for Risk
 """
 
+from random import choice
+
 from country import Country
 from player import Player
 
@@ -10,6 +12,20 @@ class ArtificialPlayer(Player):
     Prototype I for AI player for Risk. Uses heuristic rules
     to determine the best moves at each phase of the game.
     """
+
+    def place_unoccupied(self, territories):
+        """
+        Picks a random unocuppied territory to place army for setup.
+        """
+        return choice(territories).type.value
+
+
+    def place_occupied(self, territories):
+        """
+        Picks a random owned territory to reinforce.
+        """
+        return choice(territories).type.value
+
 
     def border_threat(self, territory: Country, territories: list[Country]) -> int:
         """

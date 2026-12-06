@@ -477,6 +477,10 @@ class GameState:  # pylint: disable=too-many-instance-attributes,too-many-public
         if not isinstance(player, ArtificialPlayer) or self.turn.stage == Stage.GAME_OVER:
             return
 
+        if self.turn.stage in (Stage.TERRITORY_SELECTION, Stage.TERRITORY_REINFORCEMENT):
+            schedule(self._ai_setup_place, 0.5 * self.ai_speedup, player)
+            return
+
         if self.turn.stage == Stage.TURN_IN_CARDS:
             self._ai_trade_cards(player)
             self.turn.stage = Stage.PLACE_ARMIES
@@ -487,6 +491,23 @@ class GameState:  # pylint: disable=too-many-instance-attributes,too-many-public
             schedule(self._ai_reinforce, 1.5 * self.ai_speedup, player)
         elif self.turn.stage == Stage.ATTACK:
             schedule(self._ai_attack, 1.5 * self.ai_speedup, player)
+
+    def _ai_setup_place(self, player):
+        """Places one army during territory setup and reinforcement."""
+        stage = self.turn.stage
+
+        if (player != self.turn.player
+                or stage not in (Stage.TERRITORY_SELECTION, Stage.TERRITORY_REINFORCEMENT)):
+            return
+
+        options = self.reachable_tiles(player)
+
+        if stage == Stage.TERRITORY_SELECTION:
+            territory_id = player.place_unoccupied(options)
+        else:
+            territory_id = player.place_occupied(options)
+
+        self.select_territory(player, territory_id)
 
     def _ai_trade_cards(self, player: ArtificialPlayer):
         while player.hand.can_use():
