@@ -68,10 +68,19 @@ class CircleButton:
                                        self.outline.color, self.outline.width)
 
         # Draw the text centered inside the circle
-        label = arcade.Text(self.text, self.circle.x, self.circle.y, arcade.color.WHITE,
-                    font_size=14,
-                    anchor_x="center",
-                    anchor_y="center")
+        # words stack for multiword labels
+        words = self.text.split(" ")
+        if len(words) > 1:
+            label = arcade.Text("\n".join(words), self.circle.x, self.circle.y,
+                                arcade.color.WHITE, font_size=14,
+                                width=self.circle.radius * 2,
+                                multiline=True, align="center",
+                                anchor_x="center", anchor_y="center")
+        else:
+            label = arcade.Text(self.text, self.circle.x, self.circle.y, arcade.color.WHITE,
+                        font_size=14,
+                        anchor_x="center",
+                        anchor_y="center")
         label.draw()
 
     def check_hover(self, mouse_x: int, mouse_y: int):

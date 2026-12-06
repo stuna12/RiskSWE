@@ -103,7 +103,7 @@ class RiskGame(arcade.View):  # pylint: disable=too-many-instance-attributes,too
                 colors = ButtonColors(normal=arcade.color.DARK_RED, hover=arcade.color.RED),
             ),
             "main_menu": CircleButton(
-                Circle(self.window.width - 160, self.window.height - 55, 55),
+                Circle(self.window.width - 160, self.window.height - 50, 50),
                 text="Main Menu",
                 action=return_to_menu,
             ),

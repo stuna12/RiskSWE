@@ -180,7 +180,7 @@ class HelpView(arcade.View):
             "Goal: Control all territories to win.",
             "1. Reinforce: Click one of your territories to place available armies.",
             "2. Attack: Click your territory with at least 2 armies, then an adjacent enemy.",
-            "   Click Roll to battle. Highest dice win; ties favor the defender.",
+            "   Click Roll to battle. Highest dice win. Ties favor the defender.",
             "3. End Turn: Click End Turn when you are done attacking.",
             "4. Fortify: Move armies between adjacent territories you own, or Skip Fortify.",
             "Capture a territory during your turn to earn a card.",
