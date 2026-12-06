@@ -172,8 +172,17 @@ class RiskGame(arcade.View):  # pylint: disable=too-many-instance-attributes,too
         for btn in self.buttons:
             btn.outline = None
         interactible = self.state.reachable_tiles(self.owner)
+        # pink for choosing for card bonus
+        choosing_bonus = (self.state.turn.stage == Stage.PLACE_ARMIES
+                          and self.state.bonus_groups)
+        if choosing_bonus:
+            ring_color = arcade.color.HOT_PINK
+            ring_width = 4
+        else:
+            ring_color = arcade.color.YELLOW
+            ring_width = 2
         for ter in interactible:
-            self.buttons[ter.type.value].outline = Outline(arcade.color.YELLOW, 2)
+            self.buttons[ter.type.value].outline = Outline(ring_color, ring_width)
 
         if self.state.turn.selected is not None:
             self.buttons[self.state.turn.selected.type.value].outline = \

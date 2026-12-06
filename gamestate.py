@@ -334,8 +334,7 @@ class GameState:  # pylint: disable=too-many-instance-attributes,too-many-public
             for idx in self.turn.selected_cards:
                 self.discard.append(player.hand.cards[idx])
 
-            for idx in sorted(self.turn.selected_cards, reverse = True):
-                del player.hand.cards[idx]
+            player.hand.remove_cards(self.turn.selected_cards)
 
             self.turn.selected_cards = []
             # trade bonus increases across whole game
